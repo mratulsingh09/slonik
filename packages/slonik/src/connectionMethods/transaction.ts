@@ -114,8 +114,8 @@ const execTransaction: InternalTransactionFunction = async (
         );
       }
     } finally {
-      // Closed before emitting the event, so that listeners can use other connections.
-      // A retry opens the transaction again (see above).
+      // Closed in finally so a failed ROLLBACK (e.g. dropped connection) cannot
+      // leave the transaction context open.
       context.open = false;
     }
 
