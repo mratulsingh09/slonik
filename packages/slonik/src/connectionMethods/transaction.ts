@@ -102,20 +102,22 @@ const execTransaction: InternalTransactionFunction = async (
   } catch (error) {
     await scope.abort();
 
-    if (!poolClientState.terminated) {
-      await connection.query("ROLLBACK");
+    try {
+      if (!poolClientState.terminated) {
+        await connection.query("ROLLBACK");
 
-      parentLog.error(
-        {
-          error: serializeError(error),
-        },
-        "rolling back transaction due to an error",
-      );
+        parentLog.error(
+          {
+            error: serializeError(error),
+          },
+          "rolling back transaction due to an error",
+        );
+      }
+    } finally {
+      // Closed before emitting the event, so that listeners can use other connections.
+      // A retry opens the transaction again (see above).
+      context.open = false;
     }
-
-    // Closed before emitting the event, so that listeners can use other connections.
-    // A retry opens the transaction again (see above).
-    context.open = false;
 
     scope.notify(() => {
       eventEmitter.emit("rollback", {
